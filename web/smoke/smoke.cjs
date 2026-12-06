@@ -13,56 +13,17 @@
 // Fails on any page error. Writes PNGs to <out-dir>.
 const fs = require('fs');
 const path = require('path');
-const zlib = require('zlib');
-const { chromium, devices } = require('playwright');
+// The harness around these checks (the command line, Chromium, page-error
+// capture, fail, status and the PNG decoder) is the Strata web kit's smoke/,
+// vendored in web/strata-kit/smoke/ (web/strata-kit/SOURCES). The options are
+// where this copy differed from the harness defaults.
+const { startSmoke } = require('../strata-kit/smoke/service.cjs');
+const png = require('../strata-kit/smoke/core/png.cjs');
 
-const [url, outDir] = process.argv.slice(2);
-const phone = process.argv.includes('--phone');
-if (!url || !outDir) {
-  console.error('usage: smoke.cjs <url> <out-dir> [--phone]');
-  process.exit(2);
-}
-fs.mkdirSync(outDir, { recursive: true });
-
-// Minimal PNG decoder (8-bit RGB/RGBA, non-interlaced: what Chromium writes).
+// The kit's decoder names the bytes `pixels`; these checks read them as `data`.
 function decodePng(buf) {
-  let pos = 8, width = 0, height = 0, channels = 0;
-  const idat = [];
-  while (pos < buf.length) {
-    const len = buf.readUInt32BE(pos);
-    const type = buf.toString('ascii', pos + 4, pos + 8);
-    const data = buf.subarray(pos + 8, pos + 8 + len);
-    if (type === 'IHDR') {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      channels = { 2: 3, 6: 4 }[data[9]];
-      if (data[8] !== 8 || !channels || data[12] !== 0) throw new Error('unsupported PNG');
-    } else if (type === 'IDAT') idat.push(data);
-    pos += 12 + len;
-  }
-  const raw = zlib.inflateSync(Buffer.concat(idat));
-  const stride = width * channels;
-  const out = Buffer.alloc(height * stride);
-  for (let y = 0; y < height; y++) {
-    const f = raw[y * (stride + 1)];
-    for (let x = 0; x < stride; x++) {
-      const v = raw[y * (stride + 1) + 1 + x];
-      const a = x >= channels ? out[y * stride + x - channels] : 0;
-      const b = y > 0 ? out[(y - 1) * stride + x] : 0;
-      const c = x >= channels && y > 0 ? out[(y - 1) * stride + x - channels] : 0;
-      let p;
-      if (f === 0) p = 0;
-      else if (f === 1) p = a;
-      else if (f === 2) p = b;
-      else if (f === 3) p = (a + b) >> 1;
-      else {
-        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
-        p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      }
-      out[y * stride + x] = (v + p) & 255;
-    }
-  }
-  return { width, height, channels, data: out };
+  const img = png.decodePng(buf);
+  return { width: img.width, height: img.height, channels: img.channels, data: img.pixels };
 }
 function colourCount(img) {
   const seen = new Set();
@@ -81,23 +42,17 @@ function warmCount(img) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const base = phone ? devices['iPhone 13'] : { viewport: { width: 1280, height: 800 } };
-  // "headless" in the UA keeps arcade from counting a smoke run as a play.
-  const context = await browser.newContext({ ...base, acceptDownloads: true, userAgent: (base.userAgent || 'Mozilla/5.0') + ' pumpkin-smoke headless' });
-  const errors = [];
+  const smoke = await startSmoke({
+    playwright: require('playwright'), game: 'pumpkin', failIncludesErrors: true, loaderCheck: 'none',
+  });
+  const { url, phone, outDir, context, errors, browser, fail, status } = smoke;
+  let page = smoke.page;
+  // The harness watches its own page; a page opened here (the link's) is watched the same way.
   const watch = (page) => {
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   };
-  let page = await context.newPage();
-  watch(page);
-  const fail = async (why) => {
-    console.error('FAIL: ' + why + (errors.length ? ' | errors: ' + errors.join(' | ') : ''));
-    await page.screenshot({ path: path.join(outDir, 'failure.png') }).catch(() => {});
-    await browser.close();
-    process.exit(1);
-  };
+  // Its own open: it opens a given page at a given url (the link opens in a second page).
   const open = async (p, u) => {
     await p.goto(u, { waitUntil: 'commit' });
     try {
@@ -107,7 +62,6 @@ function warmCount(img) {
     }
     await p.waitForTimeout(1500);
   };
-  const status = async (p = page) => JSON.parse(await p.evaluate(() => window.pumpkin.status()));
   const until = async (pred, ms = 20000, p = page) => {
     const end = Date.now() + ms;
     let st = await status(p);

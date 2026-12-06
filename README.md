@@ -61,6 +61,8 @@ emcmake cmake -S . -B build-web -DPUMPKIN_WEB=ON && cmake --build build-web
 
 `web/smoke/smoke.cjs` plays the page in headless Chromium on a desktop and an iPhone 13 profile; CI runs
 it on every pull request, and a push to `main` deploys the page to the arcade.
+The smoke test runs on Strata's web kit smoke harness, vendored in `web/strata-kit/smoke/` through
+`web/strata-kit/SOURCES`; `smoke.cjs` keeps only Pumpkin's own checks.
 
 ## Releases
 
