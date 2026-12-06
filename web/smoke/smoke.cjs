@@ -18,11 +18,11 @@ const path = require('path');
 // vendored in web/strata-kit/smoke/ (web/strata-kit/SOURCES). The options are
 // where this copy differed from the harness defaults.
 const { startSmoke } = require('../strata-kit/smoke/service.cjs');
-const png = require('../strata-kit/smoke/core/png.cjs');
+const kitPng = require('../strata-kit/smoke/core/png.cjs');
 
 // The kit's decoder names the bytes `pixels`; these checks read them as `data`.
 function decodePng(buf) {
-  const img = png.decodePng(buf);
+  const img = kitPng.decodePng(buf);
   return { width: img.width, height: img.height, channels: img.channels, data: img.pixels };
 }
 function colourCount(img) {
