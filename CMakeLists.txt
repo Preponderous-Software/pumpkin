@@ -82,7 +82,7 @@ if(PUMPKIN_BUILD_TESTS)
 endif()
 
 # ---------------------------------------------------------------- the toy on Strata
-# Strata is fetched at PUMPKIN_STRATA_REF (the v0.7.0 tag: ABI 1.12), or taken
+# Strata is fetched at PUMPKIN_STRATA_REF (the v0.13.3 tag: ABI 1.21), or taken
 # from a local checkout with -DFETCHCONTENT_SOURCE_DIR_STRATA=<path>.
 if(PUMPKIN_WEB)
   include(FetchContent)
