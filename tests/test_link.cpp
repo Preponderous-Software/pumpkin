@@ -1,5 +1,5 @@
-// Links: a carving survives encode -> decode exactly, and anything malformed
-// is refused without touching what was there.
+// Links: a carving survives encode -> decode exactly, however much is carved,
+// and anything malformed is refused without touching what was there.
 #include <cmath>
 #include <string>
 
