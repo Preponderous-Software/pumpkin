@@ -53,7 +53,7 @@ The carving library and its tests need only CMake 3.19 and a C++17 compiler:
 cmake -S . -B build && cmake --build build && ctest --test-dir build
 ```
 
-The browser build needs Emscripten (6.0.11, Strata's pin) and fetches Strata v0.7.0:
+The browser build needs Emscripten (6.0.11, Strata's pin) and fetches Strata v0.14.0:
 
 ```sh
 emcmake cmake -S . -B build-web -DPUMPKIN_WEB=ON && cmake --build build-web
