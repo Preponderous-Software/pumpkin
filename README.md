@@ -19,6 +19,8 @@ engine.
 - **Light it.** The candle button turns the lights out; the candle flickers and the carved face glows.
 - **Share a link.** The carving is in the address (`#p=...`), so a copied link opens the same pumpkin.
   Nothing is sent anywhere: there is no server and no account.
+  (On the arcade, the page says when a first cut, a face, a lit candle or the porch is reached, which is added
+  to a daily total that says nothing about who.)
 - **The porch.** Put pumpkins on the porch to see them lined up and lit, up to ten. They are kept in this
   browser on this device (localStorage).
 - **Save a picture** of the lit pumpkin as a PNG.

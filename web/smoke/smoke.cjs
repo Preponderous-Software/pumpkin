@@ -47,6 +47,15 @@ function warmCount(img) {
   });
   const { url, phone, outDir, context, errors, browser, fail, status } = smoke;
   let page = smoke.page;
+  // The play milestones the page tells the arcade about, in order.
+  await context.addInitScript(() => {
+    window.reached = [];
+    window.addEventListener('arcade:reached', (e) => window.reached.push(e.detail));
+  });
+  const reached = async (p, want, when) => {
+    const got = (await p.evaluate(() => window.reached)).join();
+    if (got !== want) await fail(when + ': reached "' + got + '", not "' + want + '"');
+  };
   // The harness watches its own page; a page opened here (the link's) is watched the same way.
   const watch = (page) => {
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -215,6 +224,8 @@ function warmCount(img) {
   console.log('warm pixels with the candle lit: ' + warm);
   if (warm < 300) await fail('the carved face does not glow (' + warm + ' warm pixels)');
 
+  await reached(page, 'first-cut,face-made,candle-lit', 'lit');
+
   // The link opens the same pumpkin, lit.
   const code = await page.evaluate(() => window.pumpkin.code());
   const hash = await page.evaluate(() => location.hash);
@@ -230,6 +241,7 @@ function warmCount(img) {
       page = other;
       await fail('the link opened a different pumpkin: ' + JSON.stringify(os));
     }
+    await reached(other, '', 'opening a shared pumpkin');
     await other.close();
   }
 
@@ -239,6 +251,7 @@ function warmCount(img) {
   if (st.mode !== 'porch' || st.porch !== 1) await fail('the pumpkin is not on the porch: ' + JSON.stringify(st));
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('pumpkin-porch-v1') || '[]'));
   if (kept.length !== 1 || kept[0] !== code) await fail('the porch was not kept in this browser: ' + JSON.stringify(kept));
+  await reached(page, 'first-cut,face-made,candle-lit,on-porch', 'on the porch');
   await page.waitForTimeout(800);
   img = await shot('04-porch');
   if (warmCount(img) < 50) await fail('the porch pumpkin is not lit');
