@@ -51,7 +51,7 @@ pumpkin_warnings(pumpkin_carve)
 
 if(PUMPKIN_BUILD_TESTS)
   enable_testing()
-  foreach(t link carve)
+  foreach(t link carve milestones)
     add_executable(test_${t} tests/test_${t}.cpp)
     target_link_libraries(test_${t} PRIVATE pumpkin_carve)
     target_include_directories(test_${t} PRIVATE tests)

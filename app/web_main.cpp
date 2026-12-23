@@ -14,15 +14,26 @@
 #include <string>
 #include <vector>
 
+#include <emscripten/em_js.h>
 #include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
 
 #include "carve/editor.h"
+#include "carve/milestones.h"
 #include "carve/shapes.h"
 #include "strata/strata.hpp"
 #include "view/view.h"
 
 using namespace pumpkin;
+
+// Tells the arcade's page how far the player got (milestones.h). Nothing
+// listens anywhere else, and it never reaches into the game.
+EM_JS(void, arcadeReached, (const char* id), {
+    try {
+        window.dispatchEvent(new CustomEvent("arcade:reached", {detail: UTF8ToString(id)}));
+    } catch (e) {
+    }
+});
 
 namespace {
 
@@ -36,6 +47,8 @@ struct App {
     std::unique_ptr<strata::Engine> engine;
     std::unique_ptr<View> view;
     Editor editor;
+    Milestones milestones;
+    unsigned loaded = 0;  // the revision a carving was last loaded at
     double last = 0;
     std::map<int, Pointer> pointers;
     Gesture gesture = Gesture::None;
@@ -77,6 +90,8 @@ void frame(void*) {
         if (said++ < 3) std::fprintf(stderr, "pumpkin: a frame failed: %s\n", ex.what());
     }
     app->last = now;
+    const bool candle = app->view->dark() && app->view->mode() == View::Mode::Carve;
+    app->milestones.watch(milestonesReached(app->editor, candle, app->loaded), [](const char* id) { arcadeReached(id); });
     app->engine->present();
 }
 
@@ -254,6 +269,8 @@ EMSCRIPTEN_KEEPALIVE int pumpkin_load(const char* code) {
     Carving c;
     if (!decode(code, c)) return 0;
     app->editor.load(c);
+    app->loaded = app->editor.revision();
+    app->milestones.start(milestonesReached(app->editor, false, app->loaded));
     return 1;
 }
 EMSCRIPTEN_KEEPALIVE const char* pumpkin_code() {

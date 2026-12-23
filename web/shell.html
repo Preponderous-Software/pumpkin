@@ -248,6 +248,8 @@
     if (!porchStore(list)) { toast('This browser can\'t keep pumpkins'); return; }
     showPorch(editingSlot);
     toast('On the porch!');
+    // For the arcade's daily totals; nothing else listens (src/carve/milestones.h).
+    window.dispatchEvent(new CustomEvent('arcade:reached', { detail: 'on-porch' }));
   }
 
   function savePicture() {
