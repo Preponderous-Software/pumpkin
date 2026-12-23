@@ -1,5 +1,5 @@
-// Links: a carving survives encode -> decode exactly, and anything malformed
-// is refused without touching what was there.
+// Links: a carving survives encode -> decode exactly, however much is carved,
+// and anything malformed is refused without touching what was there.
 #include <cmath>
 #include <string>
 
@@ -61,6 +61,41 @@ int main() {
         CHECK(!decode(wrongVersion, keep));
         CHECK(keep == back);
         CHECK(!decode(std::string(5000, 'A'), keep));
+    }
+    // A pumpkin carved all over with long freehand cuts still opens from its code.
+    {
+        Editor e;
+        std::vector<Vec2> wave;
+        for (int i = 0; i < 200; ++i) {
+            const float t = static_cast<float>(i) / 199.0f;
+            wave.push_back({-0.9f + 1.8f * t, -0.3f + 0.25f * std::sin(t * 18.0f) + 0.05f * std::sin(t * 97.0f)});
+        }
+        for (int i = 0; i < 30; ++i) CHECK(e.cut(wave));
+        const std::string code = encode(e.carving());
+        CHECK(code.size() > 4096);
+        Carving back;
+        CHECK(decode(code, back));
+        CHECK(back == e.carving());
+    }
+    // So does the fullest carving there can be; one byte more is refused.
+    {
+        Carving c;
+        for (size_t k = 0; k < kMaxOps; ++k) {
+            Op op;
+            op.isStamp = false;
+            op.cut.closed = k % 2 == 0;
+            for (size_t i = 0; i < kMaxCutPoints; ++i)
+                op.cut.points.push_back({-1.0f + 0.02f * static_cast<float>(i), -1.0f + 0.03f * static_cast<float>(k)});
+            c.ops.push_back(op);
+        }
+        const std::string code = encode(c);
+        Carving back;
+        CHECK(decode(code, back));
+        CHECK(back.ops.size() == kMaxOps);
+        CHECK(encode(back) == code);
+        const Carving keep = back;
+        CHECK(!decode(code + "A", back));
+        CHECK(back == keep);
     }
     // Every truncation of a code either decodes or is refused: never a crash.
     {

@@ -86,6 +86,12 @@ int b64val(char c) {
     return -1;
 }
 
+// The longest code encode() writes: the version and the variety, then every op
+// a cut with every point. decode() reads up to here, so no carving is written
+// to a link or the porch that cannot be opened again.
+constexpr size_t kMaxCodeBytes = 2 + kMaxOps * (2 + 2 * kMaxCutPoints);
+constexpr size_t kMaxCodeChars = (kMaxCodeBytes * 4 + 2) / 3;  // base64url, no padding
+
 }  // namespace
 
 bool Carving::operator==(const Carving& o) const {
@@ -184,7 +190,7 @@ std::string encode(const Carving& c) {
 }
 
 bool decode(const std::string& code, Carving& out) {
-    if (code.size() > 4096 || code.size() % 4 == 1) return false;
+    if (code.size() > kMaxCodeChars || code.size() % 4 == 1) return false;
     std::vector<uint8_t> b;
     uint32_t acc = 0;
     int bits = 0;
