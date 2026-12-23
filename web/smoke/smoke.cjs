@@ -179,6 +179,24 @@ function warmCount(img) {
   st = await until((s) => s.stamps === 1 && s.selected === 0);
   if (st.stamps !== 1) await fail('the tray did not place an eye: ' + JSON.stringify(st));
   await checkLayout('a piece chosen');
+  // The row of edits hides its scrollbar, so nobody would swipe to find a button: all of them fit, on a narrow phone too.
+  if (phone) {
+    const size = page.viewportSize();
+    for (const width of [size.width, 360]) {
+      await page.setViewportSize({ width, height: size.height });
+      await page.waitForTimeout(300);
+      const cut = await page.evaluate(() => {
+        const row = document.getElementById('edits').getBoundingClientRect();
+        return [...document.querySelectorAll('#edits button')].filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.width < 43.5 || r.left < Math.max(0, row.left) - 1 || r.right > Math.min(innerWidth, row.right) + 1;
+        }).map((b) => b.getAttribute('aria-label'));
+      });
+      if (cut.length) await fail(`${width} px wide, a piece chosen: cut off or too small: ${cut.join(', ')}`);
+    }
+    await page.setViewportSize(size);
+    await page.waitForTimeout(300);
+  }
   await press('#doneBtn');
   await press('#tray button[data-shape="0"]');
   await press('#doneBtn');
